@@ -3,7 +3,7 @@
 #
 #   bash cleanup.sh                     # preview -> type the account number -> delete -> verify (retries) -> ✅/⚠️/❌
 #   bash cleanup.sh --skip-preview      # no preview listing (still asks for the account number)
-#   bash cleanup.sh --delete-iam-users  # also delete IAM users (default: keep every existing IAM user)
+#   bash cleanup.sh --keep-iam-users    # keep every existing IAM user (default: delete them too)
 #   bash cleanup.sh --preview-only      # list what would be deleted, change nothing
 #
 # Options: --max-passes N (default 3)  --wait-min M (default 5, wait between passes)
@@ -14,7 +14,7 @@
 # Exit:    0 ✅ done | 1 ⚠️ cleaned, check before closing | 2 ❌ not clean / error | 3 cancelled
 set -uo pipefail
 
-KEEP_IAM_USERS=1
+KEEP_IAM_USERS=0   # default: IAM users are deleted too (the caller is still kept if it is an IAM user)
 SKIP_PREVIEW=0
 PREVIEW_ONLY=0
 MAX_PASSES=3
@@ -51,10 +51,12 @@ REGIONS="$(aws account list-regions --region-opt-status-contains ENABLED ENABLED
 [ -n "$REGIONS" ] || REGIONS="$(aws ec2 describe-regions --query 'Regions[].RegionName' --output text | tr '\t' ',')"
 RGROUPS="$(echo "$REGIONS" | tr ',' '\n' | paste -sd',,,\n')"
 
-PROTECT=(); VPROTECT=(); KEPT_USERS=""
+PROTECT=(); VPROTECT=()
+IAM_USERS="$(aws iam list-users --query 'Users[].UserName' --output text 2>/dev/null | tr '\t' ' ')"
+IAM_USER_COUNT=$(echo "$IAM_USERS" | wc -w)
 if [ "$KEEP_IAM_USERS" = 1 ]; then
-  for U in $(aws iam list-users --query 'Users[].UserName' --output text); do
-    PROTECT+=(--protect-iam-user "$U"); VPROTECT+=(--protect-prefix "$U"); KEPT_USERS="$KEPT_USERS $U"
+  for U in $IAM_USERS; do
+    PROTECT+=(--protect-iam-user "$U"); VPROTECT+=(--protect-prefix "$U")
   done
 fi
 
@@ -86,7 +88,7 @@ verify() {  # $1 = output json
 
 echo "################################################################"
 echo " 계정 $ACCT 정리 시작 ($(date '+%Y-%m-%d %H:%M'))"
-echo " 리전 $(echo "$REGIONS" | tr ',' '\n' | wc -l)개 | IAM 사용자: $([ "$KEEP_IAM_USERS" = 1 ] && echo "유지 ($KEPT_USERS )" || echo "삭제")"
+echo " 리전 $(echo "$REGIONS" | tr ',' '\n' | wc -l)개 | IAM 사용자: $([ "$KEEP_IAM_USERS" = 1 ] && echo "유지" || echo "삭제") ( $IAM_USERS )"
 echo "################################################################"
 
 if [ "$SKIP_PREVIEW" = 0 ]; then
@@ -104,6 +106,9 @@ echo
 echo "########## 확인 ##########"
 mark "계정 번호 입력 대기"
 echo " 계정 번호 $ACCT 의 리소스를 삭제합니다. (영문/숫자 입력 상태인지 확인하세요)"
+if [ "$KEEP_IAM_USERS" = 0 ] && [ "$IAM_USER_COUNT" -gt 0 ]; then
+  echo " IAM 사용자 ${IAM_USER_COUNT}명($IAM_USERS)도 삭제됩니다. 남기려면 Enter로 취소하고 --keep-iam-users 를 붙여 다시 실행하세요."
+fi
 OK_INPUT=""
 exec 3<"${EDU_CLEANUP_TTY:-/dev/tty}" || { echo " 입력을 받을 수 없어요(터미널 아님). 아무것도 지우지 않았어요."; exit 3; }
 # Drop anything already waiting on the terminal (e.g. leftover lines of a pasted block), so it can't

@@ -29,7 +29,9 @@ echo ; cd ~ && (git -C aws-edu-cleanup pull -q 2>/dev/null || git clone -q https
 
 단계별 소요 시간은 결과 바로 위에 표로 나옵니다. 이미 끝난 실행을 다시 보려면 같은 CloudShell에서 `python3 ~/aws-edu-cleanup/tools/timing.py`(가장 최근 실행) 또는 `… timing.py <계정번호>`를 실행합니다.
 
-기존 IAM 사용자는 기본으로 **유지**합니다. 옵션: `--preview-only`(미리보기만), `--skip-preview`(미리보기 생략), `--delete-iam-users`(IAM 사용자도 삭제), `--max-passes N`, `--wait-min M`, `--cfn-wait-min M`(CloudFormation 스택을 기다리는 시간, 기본 5분. 더 오래 걸리는 스택은 AWS가 계속 지우는 동안 다음 회차에서 다시 요청).
+**IAM 사용자도 기본으로 삭제**합니다(비밀번호·액세스 키·MFA 포함). 단, 이 명령을 실행한 IAM 사용자 자신은 남깁니다. 계정 번호를 묻기 직전에 삭제될 사용자 목록이 나오고, 남기려면 Enter로 취소한 뒤 `--keep-iam-users`를 붙여 다시 실행합니다.
+
+옵션: `--preview-only`(미리보기만), `--skip-preview`(미리보기 생략), `--keep-iam-users`(기존 IAM 사용자 유지), `--max-passes N`, `--wait-min M`, `--cfn-wait-min M`(CloudFormation 스택을 기다리는 시간, 기본 5분. 더 오래 걸리는 스택은 AWS가 계속 지우는 동안 다음 회차에서 다시 요청).
 
 ## 원본 aws-nuke와 무엇이 다른가
 

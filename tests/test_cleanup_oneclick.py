@@ -104,9 +104,19 @@ def test_clean_first_pass(repo):
     assert p.returncode == 0, p.stdout + p.stderr
     assert "✅ 정리 완료" in p.stdout
     assert calls.count("verify ") == 1
-    # IAM users kept by default: nuke and verify get them as protected
-    assert "--protect-iam-user teacher" in calls and "--protect-prefix student01" in calls
+    # IAM users are deleted by default: nothing protected, and the operator is told who goes
+    assert "--protect-iam-user" not in calls and "--protect-prefix" not in calls
+    assert "IAM 사용자: 삭제 ( teacher student01 )" in p.stdout
+    assert "IAM 사용자 2명(teacher student01)도 삭제됩니다" in p.stdout
     assert "결과: 정리 완료" in rep
+
+
+def test_keep_iam_users_option(repo):
+    p, calls, _ = run(repo, {"verify": ["CLEAN"]}, ACCT + "\n", "--keep-iam-users")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "--protect-iam-user teacher" in calls and "--protect-prefix student01" in calls
+    assert "IAM 사용자: 유지 ( teacher student01 )" in p.stdout
+    assert "도 삭제됩니다" not in p.stdout
 
 
 def test_retry_then_clean(repo):
